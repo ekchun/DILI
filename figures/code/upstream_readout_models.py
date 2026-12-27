@@ -1,4 +1,4 @@
-"""Slide figure: performance of the ten upstream readout models.
+"""Performance of the ten upstream readout models.
 
 Horizontal grouped bars, one row per readout, three metrics each:
 
@@ -7,29 +7,11 @@ Horizontal grouped bars, one row per readout, three metrics each:
 The three transporter models are drawn above the seven cell-health readouts, each block
 ordered by ROC-AUC. Beside each row is `actives / compounds scored` for that endpoint.
 
-Two baselines, and they are not the same
+Baselines
 ----------------------------------------
 * ROC-AUC and balanced accuracy are random at **0.5** - the dotted vertical line.
-* PR-AUC is random at that endpoint's **own positive prevalence**, which here ranges from
-  0.092 (MRP3) to 0.325 (BSEP). A single 0.5 line says nothing about a PR-AUC bar, so each
+* PR-AUC is random at that endpoint's **own positive prevalence**. Each
   row carries a short tick on its PR-AUC bar marking its own baseline.
-
-This matters: read against 0.5, BSEP's PR-AUC of 0.791 looks much the strongest and MRP3's
-0.517 looks mediocre. Against their own baselines MRP3 is 5.6x its prevalence and BSEP
-2.4x, so the ranking reverses.
-
-Which metrics
--------------
-These are the **validation** rows of the performance CSV, which is what the original slide
-used. The cell-health test subsets hold only 27 compounds, so validation is the more
-stable choice here - but note the paper's Table 1 reports the *test* rows, so the two are
-not interchangeable.
-
-Which activity columns
-----------------------
-Transporter counts come from `active_*_tcpl_adj`, the columns the models were actually
-trained on. (An earlier version of this slide used the unadjusted `active_*` columns,
-which give slightly different counts: 405/1244, 73/828, 184/827.)
 
 Output
 ------
@@ -47,16 +29,15 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-# --- paths (see paths.py; the actives/total counts are not in the performance CSV,
-# so the four source datasets are read directly) ------------------------------------
+# paths
 from paths import CELL_DATA, MMP_DATA, OUT, PERF, ROS_DATA, TXPTR_DATA
 
-SUBSET = "valid"        # the slide's metrics; see the note above about Table 1
+SUBSET = "valid"
 
-# --- colours sampled from the original slide ---------------------------------------
+# colors
 BLUE, CRIMSON, DGREY, META = "#2e75b6", "#b02850", "#595959", "#6b6b6b"
 
-# --- plot style (16:9 slide) -------------------------------------------------------
+# plot style
 BASE, ANNOT, TICK, VALUE = 22, 18, 17, 13
 plt.rcParams.update({
     "font.size": BASE, "axes.titlesize": BASE, "axes.labelsize": BASE,
@@ -106,7 +87,7 @@ def load_rows():
     def build(group):
         out = [(label, V.loc[feat].roc_auc, V.loc[feat].prc_auc, V.loc[feat].bal_accuracy, a, n)
                for label, feat, (a, n) in group]
-        return sorted(out, key=lambda r: r[1])        # ascending ROC-AUC, as on the slide
+        return sorted(out, key=lambda r: r[1])        # ascending ROC-AUC
 
     return build(transporters), build(cell_health)
 
@@ -115,19 +96,19 @@ def draw():
     tx_rows, ch_rows = load_rows()
 
     # cell health at the bottom, transporters on top, with a blank row between
-    STEP = 1.45          # vertical distance between readouts; raise for more white space
+    STEP = 1.45          
     ys, data, y = [], [], 0.0
     for r in ch_rows:
         ys.append(y); data.append(r); y += STEP
-    y += STEP                                   # blank row between the two blocks
+    y += STEP                                   
     for r in tx_rows:
         ys.append(y); data.append(r); y += STEP
 
     fig, ax = plt.subplots(figsize=(13.3, 7.4))
-    h = 0.30                                           # bar height
+    h = 0.30                                           
 
     for i, (label, roc, prc, bal, act, n) in zip(ys, data):
-        # where two labels would land on top of each other, drop the lower one slightly
+        
         dy_bal = -7 if abs(bal - prc) < 0.02 else 0
         for off, val, colour, dy in [(+h, roc, BLUE, 0), (0.0, prc, CRIMSON, 0),
                                      (-h, bal, DGREY, dy_bal)]:
@@ -136,8 +117,6 @@ def draw():
                         textcoords="offset points", va="center", ha="left",
                         fontsize=VALUE, color=META)
 
-        # this endpoint's own PR-AUC baseline, drawn on its PR-AUC bar.
-        # A white outline keeps it visible whether it falls on the bar or off the end.
         base = act / n
         ax.plot([base, base], [i - h * 0.78, i + h * 0.78], color="#1a1a1a", lw=2.0,
                 solid_capstyle="butt", zorder=4,
@@ -147,9 +126,8 @@ def draw():
 
     ax.set_yticks(ys)
     ax.set_yticklabels([d[0] for d in data], fontweight="bold")
-    # n = compounds scored, with that endpoint's positive prevalence in brackets -
-    # the same value the tick on its PR-AUC bar marks
-    for i, d in zip(ys, data):      # right-aligned so they end clear of the names
+
+    for i, d in zip(ys, data):     
         ax.text(-0.185, i, f"n = {d[5]} ({d[4] / d[5]:.3f})",
                 transform=ax.get_yaxis_transform(),
                 ha="right", va="center", fontsize=TICK, color=META)

@@ -1,7 +1,6 @@
-"""Slide figures: DILI test results on the 435-compound evaluation set.
+"""DILI test results on the 435-compound evaluation set.
 
-Rebuilds three slide figures, all from `best_models/dili_model_performance.csv` so the
-bars can never drift from the numbers in the tables:
+Builds three figures, all from `best_models/dili_model_performance.csv`:
 
   1. dili_test_results_biology.png   biology-only feature sets (ch, txptr, ch + txptr)
   2. dili_test_results_moe.png       MOE feature sets (moe, moe + ch, moe + txptr, moe + ch + txptr)
@@ -12,7 +11,7 @@ Each figure compares the two readout families on the same 435 compounds:
   * imputed          - assay values predicted by the per-assay models
   * experimental only - measured assay values
 
-`moe` (chemistry only) has no experimental counterpart, so that bar is absent by design.
+`moe` (chemistry only) has no experimental counterpart.
 
 Baselines
 ---------
@@ -31,21 +30,21 @@ import pandas as pd
 
 from paths import OUT, PERF
 
-# --- the evaluation set ------------------------------------------------------------
+# eval set
 N_POS, N_NEG = 244, 191                 # DILI-positive / DILI-negative in the 435 set
 PREVALENCE = N_POS / (N_POS + N_NEG)    # 0.561 - the PR-AUC no-skill baseline
 
-# --- which feature sets go in which figure -----------------------------------------
+# which feature sets go in which figure
 BIOLOGY = ["ch", "txptr", "ch + txptr"]
 MOE = ["moe", "moe + ch", "moe + txptr", "moe + ch + txptr"]
 
-# --- colours sampled from the original slides --------------------------------------
+# colors
 IMPUTED, EXPERIMENTAL = "#486898", "#b02850"
 GREY = "#555555"
 
-# --- plot style (sized for a 16:9 slide: smallest text >= 18 pt) --------------------
+# plot style
 BASE, ANNOT, TICK = 22, 20, 18
-VALUE = 15          # value labels only; see note in the reply about the 18 pt slide floor
+VALUE = 15 
 plt.rcParams.update({
     "font.size": BASE, "axes.titlesize": BASE, "axes.labelsize": BASE,
     "legend.fontsize": ANNOT, "xtick.labelsize": TICK, "ytick.labelsize": TICK,
@@ -68,9 +67,9 @@ def load_metrics():
             df[c] = df[c].astype(str).str.strip()
 
     dili = df[df.model_group == "DILI"]
-    # imputed models: the 435 compounds are their own `test` subset
+    
     imputed = dili[(dili.readouts == "imputed") & (dili.subset == "test")]
-    # experimental models: the 435 set is an external evaluation set
+
     experimental = dili[(dili.readouts == "experimental")
                         & (dili.eval_set == "435 no-experimental set")]
     return imputed.set_index("features"), experimental.set_index("features")
@@ -80,8 +79,7 @@ def grouped_bars(ax, features, imp, exp, column, baseline, scale=1.0, fmt="{:.3f
     """Draw one panel: paired imputed / experimental bars, one pair per feature set.
 
     `scale` divides the metric, which is how the enrichment figure is produced
-    (PR-AUC / prevalence). A feature set with no experimental model simply gets no
-    second bar - `.get` returns NaN and NaN bars are skipped.
+    (PR-AUC / prevalence).
     """
     x = np.arange(len(features))
     width = 0.36
@@ -115,8 +113,7 @@ def two_panel(features, titles, columns, baselines, fname, suptitle,
         ax.set_title(title, pad=12)
         if ymax:
             ax.set_ylim(0, ymax)
-    # Explicit margins rather than tight_layout: the legend sits outside the axes,
-    # which tight_layout does not account for.
+
     fig.subplots_adjust(left=0.07, right=0.98, top=0.84, bottom=0.27, wspace=0.16)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005),

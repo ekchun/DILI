@@ -1,9 +1,5 @@
 """Clustered heatmaps of the DILI-positive/negative calls on the 435-compound evaluation set.
 
-Version 2: rows are split by the true label rather than by whether the models got them
-wrong, and each block gets its own row dendrogram. See "Row layout" below for why that
-change matters.
-
 One figure per readout family:
 
   * experimental-readout models (6) - trained on measured assay values
@@ -12,66 +8,26 @@ One figure per readout family:
 Rows are compounds, columns are models, each cell is that model's stored 0/1 call.
 BSEP-containing models are deliberately excluded.
 
-Row layout
-----------
-v1 (dili_call_heatmaps.py) imposed the answer: it pulled the consistently-wrong compounds
-into their own block, so their appearing contiguous was imposed, not observed.
-
-From v2 on, rows are split by the *true* label only:
-
-  1. true DILI-positive (244)
-  2. true DILI-negative (191)
-
 Each block is clustered on its own (Hamming distance, average linkage, optimal leaf
 ordering) and gets its own row dendrogram. The two trees stay separate because the two
-blocks were clustered separately - a single tree over all 435 rows would imply the
-positives and negatives had been clustered together, which is the thing being avoided.
-
-The consistent-error strip is drawn but takes no part in the ordering, which makes it a
-test rather than a label: the consistent errors cluster together or they do not.
-
-They do. Counting maximal runs of consistent-error rows against a permutation null
-(20,000 shuffles within each block):
-
-  experimental  true positive  68 consistent FN in  3 runs (49.3 expected)  p < 0.0001
-  experimental  true negative  15 consistent FP in  1 run  (13.9 expected)  p < 0.0001
-  imputed       true positive  61 consistent FN in  3 runs (46.0 expected)  p < 0.0001
-  imputed       true negative  25 consistent FP in  2 runs (21.9 expected)  p < 0.0001
-
-The split itself is not what produces this: consistent FNs are all true-positive and
-consistent FPs all true-negative by definition, so each falls entirely inside one block
-whatever the ordering. What the clustering adds is that they also sit *next to each
-other* within that block, i.e. they share a call pattern.
-
-Why the blocks look like solid bands
-------------------------------------
-With only 6-7 binary columns there are very few distinct rows: 21 distinct call patterns
-across 435 compounds for the experimental family (of 64 possible, largest group 69
-compounds) and 48 for the imputed one (of 128, largest group 79). Identical rows are at
-Hamming distance 0, so they give zero-length dendrogram branches and uniform bands. The
-clustering is working; there is simply little for it to resolve.
-
-Columns are clustered the same way over all 435 compounds; that tree is drawn above the
-heatmap.
+blocks were clustered separately.
 
 No compound identifiers or SMILES are drawn or printed.
 
-Inputs (resolved in paths.py; shown here relative to the repository root)
-------------------------------------------------------------------------
+Inputs
   datasets/to_predict/435_with_moe_descriptors.csv  true DILIst labels, 435 compounds
   predictions/DILI_exp/*_exp_predictions.csv        calls of the experimental-readout models
   predictions/DILI_imp/*_DILIst_final.csv           calls of the imputed-readout models
 
 Output
-------
-  figures/dili_calls_experimental_v2.png
-  figures/dili_calls_imputed_v2.png
+  figures/dili_calls_experimental.png
+  figures/dili_calls_imputed.png
 
 Run:  python dili_call_heatmaps.py
 """
 
 import matplotlib
-matplotlib.use("Agg")          # render to file, no interactive window needed
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.colors import ListedColormap
@@ -80,19 +36,16 @@ from scipy.cluster.hierarchy import dendrogram, linkage
 
 from paths import OUT, PRED_EXP, PRED_IMP, TRUTH_435
 
-# --- version and layout knob --------------------------------------------------------
+# version and layout knob
 VERSION = "v2"
-BLOCK_GAP = 0.04   # vertical space between the two true-label blocks;
-                   # set to 0.0 to make them touch and read as one matrix
+BLOCK_GAP = 0.04   # vertical space between the two true-label blocks
 
-# --- where things live (see paths.py) ----------------------------------------------
+# where things live
 TRUTH = TRUTH_435
 LABEL_COL = "DILIst_Classification"        # the true label column (experimental)
 PRED_COL = "DILIst_Classification_pred"    # the predicted 0/1 call column
 
-# --- which prediction file belongs to which model ----------------------------------
-# (display name, prediction file). The display name is what appears on the x axis.
-# "exp" = trained on measured readouts, "imp" = trained on imputed ones.
+# which prediction file belongs to which model
 EXPERIMENTAL = [
     ("ch",               PRED_EXP / "DILI_ch_exp_predictions.csv"),
     ("ch+txptr",         PRED_EXP / "DILI_all10_exp_predictions.csv"),
@@ -111,14 +64,13 @@ IMPUTED = [
     ("txptr",            PRED_IMP / "txptr_DILIst_final.csv"),
 ]
 
-# --- colours (kept identical to the lab's other call heatmaps) ----------------------
+# colors
 CALL = ["#eeeeee", "#1f4e79"]                 # predicted DILI-negative, DILI-positive
 LABEL = {0: "#9e9e9e", 1: "#e07b00"}          # true DILI-negative, true DILI-positive
 ERROR = {"none": "#ffffff", "fp": "#c51b7d", "fn": "#1b9e77"}
 META = "#6b6b6b"                              # muted grey for dendrograms and side text
 
-# --- plot style --------------------------------------------------------------------
-# Three font sizes only: base / annotation / ticks.
+# plot style
 BASE, ANNOT, TICK = 9, 8, 7
 plt.rcParams.update({
     "font.size": BASE, "axes.titlesize": BASE, "axes.labelsize": BASE,
@@ -182,19 +134,16 @@ def draw(models, family_name, filename, y):
     err = flag_consistent_errors(X, y)
     n_fp, n_fn = int((err == "fp").sum()), int((err == "fn").sum())
 
-    # Column order: cluster the models by how similarly they call the 435 compounds.
+    # Column order
     col_Z = linkage(X.T.values.astype(float), "average", metric="hamming", optimal_ordering=True)
     col_order = [X.columns[i] for i in dendrogram(col_Z, no_plot=True)["leaves"]]
 
-    # Row order: true positives above true negatives, each block clustered on its own.
-    # Nothing about the error flags enters here - that is the point.
+    # Row order
     pos_Z, pos_rows = cluster_block(X.loc[y == 1, col_order])
     neg_Z, neg_rows = cluster_block(X.loc[y == 0, col_order])
     blocks = [(pos_Z, pos_rows, "true DILI-positive"), (neg_Z, neg_rows, "true DILI-negative")]
 
-    # --- layout -------------------------------------------------------------------
-    # Outer grid: the column dendrogram above the body, with a gap between the two.
-    # Inner grid: the two label blocks, separated by BLOCK_GAP.
+    # layout
     fig = plt.figure(figsize=(7.2, 9.4))
     outer = fig.add_gridspec(2, 1, height_ratios=[0.13, 1], hspace=0.035,
                              left=0.175, right=0.975, top=0.915, bottom=0.215)
@@ -211,14 +160,10 @@ def draw(models, family_name, filename, y):
         ax_rows = fig.add_subplot(body[i, 0])
         dendrogram(block_Z, ax=ax_rows, orientation="left", color_threshold=0,
                    above_threshold_color=META, no_labels=True)
-        # scipy places leaf j at y = 5 + 10*j, so pinning the limits this way makes one
-        # dendrogram leaf line up with exactly one heatmap row. Without it the tree runs
-        # half a row past the matrix and the last leaf is drawn below the final row.
+
         ax_rows.set_ylim(10 * len(rows), 0)
         ax_rows.set_axis_off()
 
-        # Block label in the figure margin, placed from the tree's drawn position so it
-        # stays centred on its block whatever the block sizes turn out to be.
         pos = ax_rows.get_position()
         fig.text(0.012, (pos.y0 + pos.y1) / 2, f"{label}\n(n = {len(rows)})",
                  ha="left", va="center", fontsize=TICK, color=META)
