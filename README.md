@@ -11,16 +11,18 @@ Compound-level DILI classification is binary, against the DILIst label. Three fe
 ## Pipeline
 
 **1. Per-assay Upstream Models**
-    • datasets/upstream_models/
-            • best_models/<READOUT>/
-            • predictions/<READOUT>_predictions.csv
+* datasets/upstream_models/
+    * best_models/[READOUT]/
+    * predictions/[READOUT]_predictions.csv
+
 **2. DILI Classifiers**
-    • datasets/DILI_models/
-            • best_models/DILI_imp | DILI_exp/
-            • predictions/DILI_imp | DILI_exp
+* datasets/DILI_models/
+    * best_models/DILI_*
+    * predictions/DILI_*
+
 **3. Metrics + Figures**
-    • best_models/dili_model_performance.csv
-    • figures/
+* best_models/dili_model_performance.csv
+* figures/
 
 
 ### Two development-data configurations
@@ -49,15 +51,14 @@ Note:  *measured-only* and *imputed*, are notated here as `DILI_exp` and `DILI_i
 | `predictions/` | stored model calls: `<READOUT>_predictions.csv` for the upstream models, `DILI_exp/` and `DILI_imp/` for the classifiers |
 | `figures/` | figure PNGs, with the code that builds them in `figures/code/` |
 
-## Conventions worth knowing
-
+## Other
 * **Transporter activity columns.** Use the `_tcpl_adj` columns
   (`active_BSEP_tcpl_adj`, `active_MRP3_tcpl_adj`, `active_MRP4_tcpl_adj`). These are
   what the models were trained on.
 * **CV metrics vs test metrics.** `best_train_*` and `best_valid_*` are fold-averaged
   across the five CV folds; `best_test_*` comes from the single refit production model.
 
-## Environments
+### Environments
 
 AMPL v1.8.0, run in two places:
 
